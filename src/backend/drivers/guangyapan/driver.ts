@@ -73,6 +73,7 @@ function normalizeOSSEndpoint(endpoint: string, bucket: string): string {
 // 重新逐级列目录 + 解析直链（实测一次 7-8 秒，导致网页播放一直转圈）。
 const sharedIdCache = new Map<string, string>()
 const downloadUrlCache = new Map<string, { url: string; exp: number }>()
+let lastTokenValidateAt = 0
 
 export class GuangYaPanDriver implements StorageDriver {
   private addition: GuangYaPanAddition
@@ -97,8 +98,11 @@ export class GuangYaPanDriver implements StorageDriver {
 
     // 认证优先级与 Go 版一致：access_token -> refresh_token -> 短信登录
     if (this.addition.access_token) {
+      // 播放时每个 range 请求都会 init，token 校验 5 分钟内只做一次
+      if (Date.now() - lastTokenValidateAt < 5 * 60 * 1000) return
       try {
         await this.client.validateToken()
+        lastTokenValidateAt = Date.now()
         return
       } catch {
         this.addition.access_token = ""
