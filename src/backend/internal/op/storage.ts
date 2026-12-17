@@ -1261,6 +1261,15 @@ async function createDriver(
     const addition = parseAddition(storageConfig)
     driver = new GuangYaPanDriver(addition, async (changes) => {
       try {
+        // 先同步到 in-flight 的 storageConfig 本身：create/update handler
+        // 在 init 后会用同一对象 saveDb，若只写另一份 db 快照，
+        // verification_id 等回写会被 handler 的旧快照覆盖丢失
+        if (storageConfig && typeof storageConfig === "object") {
+          storageConfig.addition = JSON.stringify({
+            ...parseAddition(storageConfig),
+            ...changes,
+          })
+        }
         const db = await getDb()
         const st = (db.storages || []).find(
           (s: any) => s.id === storageConfig?.id,
