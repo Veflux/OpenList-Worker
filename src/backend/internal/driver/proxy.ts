@@ -346,6 +346,11 @@ export function resolveProxyDecision(
     return { mode: "native_proxy", needsProxy: true, source: "force" }
   }
 
+  // 光鸭：直链无 CORS，播放器直连加载失败，强制服务端代理转发
+  if (norm === "guangyapan") {
+    return { mode: "native_proxy", needsProxy: true, source: "force" }
+  }
+
   if (effectiveWebProxy(storage, norm)) {
     return { mode: "native_proxy", needsProxy: true, source: "web_proxy" }
   }
