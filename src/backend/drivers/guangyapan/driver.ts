@@ -69,10 +69,15 @@ function normalizeOSSEndpoint(endpoint: string, bucket: string): string {
   return u.toString().replace(/\/+$/, "")
 }
 
+// 模块级缓存：Worker isolate 存活期间跨请求复用，避免播放器每次 range 请求都
+// 重新逐级列目录 + 解析直链（实测一次 7-8 秒，导致网页播放一直转圈）。
+const sharedIdCache = new Map<string, string>()
+const downloadUrlCache = new Map<string, { url: string; exp: number }>()
+
 export class GuangYaPanDriver implements StorageDriver {
   private addition: GuangYaPanAddition
   private client: GuangYaPanClient
-  private idCache = new Map<string, string>()
+  private idCache = sharedIdCache
 
   constructor(
     addition: any,
@@ -242,6 +247,19 @@ export class GuangYaPanDriver implements StorageDriver {
       }
     }
 
+    const cachedId = this.idCache.get(clean)
+    const cachedUrl = cachedId ? downloadUrlCache.get(cachedId) : undefined
+    if (cachedId && cachedUrl && cachedUrl.exp > Date.now()) {
+      return {
+        name,
+        size: 0,
+        is_dir: false,
+        modified: new Date().toISOString(),
+        sign: cachedId,
+        type: calcFileType(name, false),
+        raw_url: cachedUrl.url,
+      }
+    }
     const parentPath = clean.split("/").slice(0, -1).join("/") || "/"
     const parentId = await this.resolveId(parentPath)
     const resp = await this.client.getFileList(
@@ -258,7 +276,13 @@ export class GuangYaPanDriver implements StorageDriver {
     let rawUrlError = ""
     if (!isDir) {
       try {
-        rawUrl = await this.client.getDownloadURL(found.fileId)
+        const hit = downloadUrlCache.get(found.fileId)
+        if (hit && hit.exp > Date.now()) {
+          rawUrl = hit.url
+        } else {
+          rawUrl = await this.client.getDownloadURL(found.fileId)
+          if (rawUrl) downloadUrlCache.set(found.fileId, { url: rawUrl, exp: Date.now() + 10 * 60 * 1000 })
+        }
       } catch (e: any) {
         // 直链解析失败不吞掉整个 get()：把原因带回给 raw 路由展示，
         // 避免"该存储驱动未返回下载链接（raw_url 为空）"这种无上下文的报错（#214）
