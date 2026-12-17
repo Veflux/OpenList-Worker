@@ -1673,7 +1673,14 @@ async function getItemResolved(
     // （对齐 Go utils.EncodePath(path, true)）：raw_url 会被前端直接当 href/src
     // 使用，未编码的 `?`/`#` 会被截断、裸 `%` 会让服务端 decodeURIComponent 抛错
     // （见 pkg/path.encodeDownloadPath 注释）。
-    rawUrl: `${await resolveRawUrlPrefix(resolved.storage, virtualPath)}${encodeDownloadPath(virtualPath)}`,
+    // 光鸭直链直接给前端：Worker 在海外，每次 /api/d 重新向光鸭换直链要 6-10 秒，
+    // 播放器每个 range 请求都等这么久会一直转圈。直链本身有时效签名，
+    // 播放器拿到后直连光鸭 CDN，速度与在光鸭内播放一致。
+    rawUrl:
+      (driverName || "").toLowerCase().replace(/[^a-z0-9]/g, "") ===
+        "guangyapan" && item.raw_url
+        ? item.raw_url
+        : `${await resolveRawUrlPrefix(resolved.storage, virtualPath)}${encodeDownloadPath(virtualPath)}`,
   }
 }
 
