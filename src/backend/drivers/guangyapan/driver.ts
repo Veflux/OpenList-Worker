@@ -110,6 +110,22 @@ export class GuangYaPanDriver implements StorageDriver {
     // 2) 仅 phone + send_code=true：发送验证码并暂存 verification_id，
     //    init 成功返回，待用户填入 verify_code 后再次保存完成登录
     if (this.addition.phone_number) {
+      // send_code 优先于残留的旧 verify_code：显式发码时先发码并暂存
+      // verification_id，避免旧验证码抢先走登录分支导致配对错位
+      if (this.addition.send_code) {
+        // 显式发送动作总是重新获取 verification_id
+        await this.client.ensureCaptchaToken(false)
+        const verificationId = await this.client.requestVerificationID()
+        this.addition.verification_id = verificationId
+        this.addition.verify_code = ""
+        this.addition.send_code = false
+        await this.onStateChanged?.({
+          verification_id: verificationId,
+          verify_code: "",
+          send_code: false,
+        })
+        return
+      }
       if (this.addition.verify_code) {
         await this.client.loginBySMSCode(
           this.addition.verify_code,
@@ -119,18 +135,6 @@ export class GuangYaPanDriver implements StorageDriver {
         this.addition.verification_id = ""
         this.addition.send_code = false
         await this.client.validateToken()
-        return
-      }
-      if (this.addition.send_code) {
-        // 显式发送动作总是重新获取 verification_id
-        await this.client.ensureCaptchaToken(false)
-        const verificationId = await this.client.requestVerificationID()
-        this.addition.verification_id = verificationId
-        this.addition.send_code = false
-        await this.onStateChanged?.({
-          verification_id: verificationId,
-          send_code: false,
-        })
         return
       }
       throw new Error(
