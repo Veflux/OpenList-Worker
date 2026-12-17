@@ -1676,8 +1676,8 @@ async function getItemResolved(
     try {
       await (requestContext?.env as any)?.KV?.put(
         "gyp_redirect:" + virtualPath,
-        item.raw_url,
-        { expirationTtl: 3600 },
+        JSON.stringify({ url: item.raw_url, size: item.size || 0 }),
+        { expirationTtl: 1800 },
       )
     } catch {}
   }

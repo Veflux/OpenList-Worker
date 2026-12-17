@@ -530,8 +530,23 @@ rawRouter.get("/*", async (c) => {
             resolved.storage,
           )
           let fileItem: any
+          if (normDriver === "guangyapan") {
+            try {
+              const cached = await (c.env as any)?.KV?.get(redirectCacheKey)
+              const parsed = cached ? JSON.parse(cached) : null
+              if (parsed?.url) {
+                fileItem = {
+                  name: reqPath.split("/").pop() || "",
+                  size: parsed.size || 0,
+                  is_dir: false,
+                  raw_url: parsed.url,
+                }
+              }
+            } catch {}
+          }
           try {
-            fileItem = await driver.get(reqPath, resolved.physical)
+            if (!fileItem)
+              fileItem = await driver.get(reqPath, resolved.physical)
           } finally {
             await flushPendingDriverState(
               resolved.storage.driver,
