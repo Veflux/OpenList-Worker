@@ -617,7 +617,7 @@ rawRouter.get("/*", async (c) => {
                 await (c.env as any)?.KV?.put(
                   redirectCacheKey,
                   fileItem.raw_url,
-                  { expirationTtl: 600 },
+                  { expirationTtl: 3600 },
                 )
               } catch {}
             }

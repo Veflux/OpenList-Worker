@@ -1666,6 +1666,21 @@ async function getItemResolved(
   if (!item.type) {
     item.type = calcFileType(item.name, item.is_dir)
   }
+  // 预热 /api/d 重定向缓存：打开播放页时就把直链存好，
+  // 播放器随后每个 range 请求都能秒回 302，不用再等光鸭。
+  if (
+    (driverName || "").toLowerCase().replace(/[^a-z0-9]/g, "") ===
+      "guangyapan" &&
+    item.raw_url
+  ) {
+    try {
+      await (requestContext?.env as any)?.KV?.put(
+        "gyp_redirect:" + virtualPath,
+        item.raw_url,
+        { expirationTtl: 3600 },
+      )
+    } catch {}
+  }
   return {
     item,
     provider: driverName,
