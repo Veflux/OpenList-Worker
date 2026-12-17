@@ -214,8 +214,23 @@ export class GuangYaPanDriver implements StorageDriver {
   }
 
   async list(virtualPath: string, physicalPath: string): Promise<FileItem[]> {
-    const id = await this.resolveId(physicalPath)
     const clean = this.cleanPath(physicalPath)
+    // 目录列表走 Cache API 缓存 5 分钟：Worker 在海外，每次向光鸭列目录
+    // 要十几秒，访客连目录都进不去。缓存后同一目录秒开。
+    const cacheKey = new Request(
+      "https://guangyapan-cache.local/list" + encodeURIComponent(clean),
+    )
+    try {
+      const hit = await (globalThis as any).caches?.default?.match(cacheKey)
+      if (hit) {
+        const items = (await hit.json()) as FileItem[]
+        for (const it of items) {
+          if (it.sign) this.idCache.set(this.joinPath(clean, it.name), it.sign)
+        }
+        return items
+      }
+    } catch {}
+    const id = await this.resolveId(physicalPath)
     const result: FileItem[] = []
 
     for (let page = 0; page < 10000; page++) {
@@ -234,7 +249,19 @@ export class GuangYaPanDriver implements StorageDriver {
       if (resp.data?.total > 0 && result.length >= resp.data.total) break
     }
 
-    return sortFileItems(result, "name", "asc")
+    const sorted = sortFileItems(result, "name", "asc")
+    try {
+      await (globalThis as any).caches?.default?.put(
+        cacheKey,
+        new Response(JSON.stringify(sorted), {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "max-age=300",
+          },
+        }),
+      )
+    } catch {}
+    return sorted
   }
 
   async get(virtualPath: string, physicalPath: string): Promise<FileItem> {
