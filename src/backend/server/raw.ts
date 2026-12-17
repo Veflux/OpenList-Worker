@@ -530,8 +530,24 @@ rawRouter.get("/*", async (c) => {
             resolved.storage,
           )
           let fileItem: any
+          // 光鸭直链 KV 缓存命中时跳过 driver.get（海外换直链要好几秒）
+          if (normDriver === "guangyapan") {
+            try {
+              const cachedUrl = await (c.env as any)?.KV?.get(
+                redirectCacheKey,
+              )
+              if (cachedUrl) {
+                fileItem = {
+                  name: reqPath.split("/").pop() || "",
+                  size: 0,
+                  is_dir: false,
+                  raw_url: cachedUrl,
+                }
+              }
+            } catch {}
+          }
           try {
-            fileItem = await driver.get(reqPath, resolved.physical)
+            if (!fileItem) fileItem = await driver.get(reqPath, resolved.physical)
           } finally {
             await flushPendingDriverState(
               resolved.storage.driver,
