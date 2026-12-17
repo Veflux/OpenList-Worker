@@ -249,7 +249,11 @@ export class GuangYaPanClient {
 
   private isCaptchaInvalid(out: any): boolean {
     const e = `${out?.error || ""} ${out?.error_description || ""}`
-    return e.includes("captcha_invalid") || e.includes("captcha_token expired")
+    return (
+      e.includes("captcha_invalid") || 
+     e.includes("captcha_token expired") ||
+      e.includes("No captcha")
+    )
   }
 
   /**
@@ -489,4 +493,4 @@ export class GuangYaPanClient {
   }
 }
 
-export { hmacSha1Base64, isSuccessMsg }
+export { hmacSha1Base64, isSuccessMsg } 
