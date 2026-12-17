@@ -694,7 +694,7 @@ fsRouter.post("/get", async (c) => {
     //   }
     //   rawURL = fmt.Sprintf("%s/p%s%s", common.GetApiUrl(c), ..., query)
     const rawUrlWithSign =
-      sign && rawUrl && !/[?&]sign=/.test(rawUrl)
+      sign && rawUrl && !/^https?:\/\//.test(rawUrl) && !/[?&]sign=/.test(rawUrl)
         ? `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}sign=${sign}`
         : rawUrl
     const writable = canWrite(user) && canWriteMeta(user, meta, reqPath)
