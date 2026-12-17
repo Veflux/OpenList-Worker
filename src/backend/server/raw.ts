@@ -514,6 +514,22 @@ rawRouter.get("/*", async (c) => {
         return c.text("proxy not allowed", 403)
       }
 
+      // 光鸭直链重定向缓存：播放器每个 range 请求都走 /api/d，
+      // 每次重新向光鸭换直链要 6-10 秒会一直转圈。缓存 10 分钟后秒回 302。
+      const redirectCacheKey = new Request(
+        "https://guangyapan-cache.local/redirect" +
+          encodeURIComponent(reqPath),
+      )
+      if (normDriver === "guangyapan" && !isProxy) {
+        try {
+          const hit = await (globalThis as any).caches?.default?.match(
+            redirectCacheKey,
+          )
+          const loc = hit?.headers?.get("Location")
+          if (loc) return c.redirect(loc, 302)
+        } catch {}
+      }
+
       // Remote cloud drivers: fetch download link via driver.get()
       if (normDriver !== "local") {
         try {
@@ -602,6 +618,20 @@ rawRouter.get("/*", async (c) => {
             console.log(
               `[rawRouter] Redirecting download for '${reqPath}' via ${resolved.storage.driver}`,
             )
+            if (normDriver === "guangyapan") {
+              try {
+                await (globalThis as any).caches?.default?.put(
+                  redirectCacheKey,
+                  new Response(null, {
+                    status: 302,
+                    headers: {
+                      Location: fileItem.raw_url,
+                      "Cache-Control": "max-age=600",
+                    },
+                  }),
+                )
+              } catch {}
+            }
             return c.redirect(fileItem.raw_url, 302)
           } else if (
             driver &&
