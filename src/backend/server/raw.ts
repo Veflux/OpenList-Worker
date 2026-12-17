@@ -517,12 +517,6 @@ rawRouter.get("/*", async (c) => {
       // 光鸭直链重定向缓存：播放器每个 range 请求都走 /api/d，
       // 每次重新向光鸭换直链要 6-10 秒会一直转圈。缓存 10 分钟后秒回 302。
       const redirectCacheKey = "gyp_redirect:" + reqPath
-      if (normDriver === "guangyapan" && !isProxy) {
-        try {
-          const loc = await (c.env as any)?.KV?.get(redirectCacheKey)
-          if (loc) return c.redirect(loc, 302)
-        } catch {}
-      }
 
       // Remote cloud drivers: fetch download link via driver.get()
       if (normDriver !== "local") {
