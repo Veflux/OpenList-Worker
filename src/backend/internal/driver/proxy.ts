@@ -130,6 +130,8 @@ const DRIVER_FORCE_PROXY = new Set<string>([
 
 /** 默认代理（Go: Config.DefaultProxy() = PreferProxy） */
 const DRIVER_PREFER_PROXY = new Set<string>([
+  // 光鸭直链无 CORS 且播放器直连加载失败，改走服务端代理转发
+  "guangyapan",
   "webdav",
   "baidunetdisk",
   "123pan",
